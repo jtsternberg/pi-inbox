@@ -9,7 +9,7 @@
     "extensions": ["./index.ts"]
   },
   "bin": {
-    "inbox-send": "./bin/inbox-send"
+    "pi-inbox-send": "./bin/pi-inbox-send"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*"

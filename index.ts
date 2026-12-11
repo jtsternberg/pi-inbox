@@ -133,7 +133,7 @@ export function formatDirMessage(msg: DirMessage): string {
     `[inbox] from ${msg.from}`,
     // Only advertise a reply address we actually have; a wrong one sends the reply to ourselves.
     ...(msg.reply_to
-      ? [`Reply with: inbox-send --to ${msg.reply_to} --from pi "<text>"`]
+      ? [`Reply with: pi-inbox-send --to ${msg.reply_to} --from pi "<text>"`]
       : ["(No reply address: the sender is not a registered Pi session. Do not guess one.)"]),
     "---",
     msg.body,

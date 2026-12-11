@@ -12,7 +12,7 @@ Only the inbound half lives here. Outbound (Pi → Claude/Codex) already works t
 | Bus | Who can reach the Pi | Send with |
 |---|---|---|
 | **cmux** | a Pi wrapped by cmux (`CMUX_SURFACE_ID` set) | `cmux agent message <workspace\|surface> "text"` |
-| **directory** | any Pi, anywhere — Ghostty, tmux, ssh | `inbox-send --to <session-id\|cwd\|name> "text"` |
+| **directory** | any Pi, anywhere — Ghostty, tmux, ssh | `pi-inbox-send --to <session-id\|cwd\|name> "text"` |
 
 Both buses end in the same place: the extension claims a message and hands it to
 `pi.sendUserMessage()`, which starts a turn when the session is idle and uses
@@ -22,7 +22,7 @@ Both buses end in the same place: the extension claims a message and hands it to
 
 ```sh
 pi install /Users/JT/Code/pi-inbox          # or: pi install git:github.com/jtsternberg/pi-inbox
-ln -s /Users/JT/Code/pi-inbox/bin/inbox-send ~/.local/bin/inbox-send
+ln -s /Users/JT/Code/pi-inbox/bin/pi-inbox-send ~/.local/bin/pi-inbox-send
 ```
 
 Messages are claimed every 2s (cmux) / 1s (directory). A Pi process that started before the
@@ -39,9 +39,9 @@ cmux agent message <workspace-or-surface> --from claude "The relay fix is on mai
 Directory bus:
 
 ```sh
-inbox-send --to pi-inbox        --from claude "The relay fix is on main."
-inbox-send --to /Users/JT/Code/foo --from codex -   < notes.md
-inbox-send --to 01a266ae         --from human "stop and summarize"
+pi-inbox-send --to pi-inbox        --from claude "The relay fix is on main."
+pi-inbox-send --to /Users/JT/Code/foo --from codex -   < notes.md
+pi-inbox-send --to 01a266ae         --from human "stop and summarize"
 ```
 
 `--to` matches a session id (or unique prefix), a name, a cwd, or a cwd basename — printed
@@ -59,7 +59,7 @@ resolves to your own session is refused.
   (`session_id`, `name`, `cwd`, `pid`, `cmux_surface_id`) at session start and removes it at
   shutdown. Senders drop a JSON body in `~/.agents-inbox/in/<session-id>/`; the poller injects
   then renames to `*.done`. Senders skip registry entries whose `pid` is dead.
-- **Reply addresses come from the sender**, not the receiver: `inbox-send` records its own
+- **Reply addresses come from the sender**, not the receiver: `pi-inbox-send` records its own
   `PI_SESSION_ID` (or `--reply-to`) in `reply_to`, and that is the id the injected text tells the
   agent to reply to. Without it there is no reply line at all — a hint naming the receiver sends
   the reply back to itself.
@@ -81,7 +81,7 @@ Claim/inject failures go to stderr, once per distinct error, never into the sess
 
 - The directory bus assumes one session per session id; two Pi processes sharing one session id
   would both drain the same inbox. Upgrade path: a per-message `claimed_by` lock file.
-- `inbox-send` resolves against the registry only — a Pi that never started this extension is
+- `pi-inbox-send` resolves against the registry only — a Pi that never started this extension is
   unreachable by name, and a sender that is not a Pi itself leaves no reply address.
 - Not for delegating work to a Pi **worker**: use `pi --mode rpc` (`prompt`, `steer`,
   `follow_up`, `agent_settled`). A Pi inside a **herdr** pane needs neither — `herdr agent start

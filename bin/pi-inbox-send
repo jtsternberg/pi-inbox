@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Send a message into a live Pi session over the directory bus.
-//   inbox-send --to <session-id|cwd|name> [--from <name>] "text"
-//   echo "text" | inbox-send --to <target>
+//   pi-inbox-send --to <session-id|cwd|name> [--from <name>] "text"
+//   echo "text" | pi-inbox-send --to <target>
 import { readdirSync, readFileSync, mkdirSync, writeFileSync, renameSync, existsSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
@@ -10,8 +10,8 @@ import { randomUUID } from "node:crypto";
 const root = process.env.PI_INBOX_ROOT || join(homedir(), ".agents-inbox");
 
 function usage(msg) {
-  if (msg) process.stderr.write(`inbox-send: ${msg}\n`);
-  process.stderr.write('usage: inbox-send --to <session-id|cwd|name> [--from <name>] [--reply-to <session-id>] [text|-]\n');
+  if (msg) process.stderr.write(`pi-inbox-send: ${msg}\n`);
+  process.stderr.write('usage: pi-inbox-send --to <session-id|cwd|name> [--from <name>] [--reply-to <session-id>] [text|-]\n');
   process.exit(2);
 }
 
@@ -81,18 +81,18 @@ const ranked = entries
 
 if (ranked.length === 0) {
   const live = entries.map((e) => `  ${e.session_id}  ${e.name}  ${e.cwd}`).join("\n");
-  process.stderr.write(`inbox-send: no live Pi session matches "${to}"\n${live || "  (none registered)"}\n`);
+  process.stderr.write(`pi-inbox-send: no live Pi session matches "${to}"\n${live || "  (none registered)"}\n`);
   process.exit(1);
 }
 if (ranked.length > 1 && ranked[0].s === ranked[1].s) {
   const tied = ranked.filter((x) => x.s === ranked[0].s).map((x) => `  ${x.e.session_id}  ${x.e.name}  ${x.e.cwd}`);
-  process.stderr.write(`inbox-send: "${to}" is ambiguous:\n${tied.join("\n")}\n`);
+  process.stderr.write(`pi-inbox-send: "${to}" is ambiguous:\n${tied.join("\n")}\n`);
   process.exit(1);
 }
 
 const target = ranked[0].e.session_id;
 if (replyTo && target === replyTo) {
-  process.stderr.write(`inbox-send: "${to}" resolves to your own session (${target}); that would deliver to yourself\n`);
+  process.stderr.write(`pi-inbox-send: "${to}" resolves to your own session (${target}); that would deliver to yourself\n`);
   process.exit(1);
 }
 const body = words.join(" ").trim() || readFileSync(0, "utf8").trim();
