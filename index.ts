@@ -132,7 +132,9 @@ export function formatDirMessage(msg: DirMessage): string {
   return [
     `[inbox] from ${msg.from}`,
     // Only advertise a reply address we actually have; a wrong one sends the reply to ourselves.
-    ...(msg.reply_to ? [`Reply with: inbox-send --to ${msg.reply_to} --from pi "<text>"`] : []),
+    ...(msg.reply_to
+      ? [`Reply with: inbox-send --to ${msg.reply_to} --from pi "<text>"`]
+      : ["(No reply address: the sender is not a registered Pi session. Do not guess one.)"]),
     "---",
     msg.body,
     "---",
@@ -156,7 +158,7 @@ export function createDirPoller(
   let timer: ReturnType<typeof setInterval> | undefined;
   let inFlight: Promise<number> | undefined;
 
-  async function drain(idle: boolean): Promise<number> {
+  async function drain(ctx: ExtensionContext): Promise<number> {
     let names: string[];
     try {
       names = await readdir(opts.dir);
@@ -167,22 +169,29 @@ export function createDirPoller(
     for (const name of names.sort()) {
       if (name.startsWith(".") || name.endsWith(".done")) continue;
       const file = join(opts.dir, name);
-      const msg = JSON.parse(await readFile(file, "utf8")) as DirMessage;
-      // Our own reply routed back to us: consume it, do not turn it into a turn.
-      if (msg.reply_to === opts.sessionId) {
+      try {
+        const msg = JSON.parse(await readFile(file, "utf8")) as DirMessage;
+        // Our own reply routed back to us: consume it, do not turn it into a turn.
+        if (msg.reply_to === opts.sessionId) {
+          await rename(file, `${file}.done`);
+          continue;
+        }
+        // Per message, not per batch: the first injection starts a turn, so the rest must steer.
+        inject(pi, ctx.isIdle(), formatDirMessage(msg));
         await rename(file, `${file}.done`);
-        continue;
+        count++;
+      } catch (err) {
+        // Park the file instead of leaving it in the queue, which would wedge the bus
+        // every tick. The body is still on disk under .bad if it needs a look.
+        await rename(file, `${file}.bad`).catch(() => {});
+        stderr(`bad message ${name} (${err instanceof Error ? err.message : String(err)})`);
       }
-      // Inject first, rename after: if injection throws, the message survives for a retry.
-      inject(pi, idle, formatDirMessage(msg));
-      await rename(file, `${file}.done`);
-      count++;
     }
     return count;
   }
 
   function poll(ctx: ExtensionContext): Promise<number> {
-    inFlight ??= drain(ctx.isIdle())
+    inFlight ??= drain(ctx)
       .catch((err) => {
         stderr(`inbox drain failed (${err instanceof Error ? err.message : String(err)})`);
         return 0;

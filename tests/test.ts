@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDirPoller, createPoller, formatDirMessage, forUs, inject } from "../index.ts";
@@ -95,6 +95,50 @@ const quiet = () => {};
   );
   assert.equal(await poller.poll(ctx(true)), 0);
   assert.equal(calls.length, 1);
+  rmSync(dir, { recursive: true, force: true });
+}
+
+// a malformed file is parked, not left to wedge the queue behind it
+{
+  const dir = mkdtempSync(join(tmpdir(), "pi-inbox-"));
+  const inbox = join(dir, "in", "sess");
+  mkdirSync(inbox, { recursive: true });
+  writeFileSync(join(inbox, "1-bad.json"), "{not json");
+  writeFileSync(join(inbox, "2-good.json"), JSON.stringify({ id: "g", from: "boss", body: "still here" }));
+  const calls: any[][] = [];
+  const bad: string[] = [];
+  const poller = createDirPoller({ sendUserMessage: (...a: any[]) => void calls.push(a) } as any, {
+    dir: inbox,
+    sessionId: "sess",
+    stderr: (l) => void bad.push(l),
+  });
+  assert.equal(await poller.poll(ctx(true)), 1, "the good message behind the bad one is delivered");
+  assert.equal(bad.length, 1);
+  assert.deepEqual(
+    readdirSync(inbox).sort(),
+    ["1-bad.json.bad", "2-good.json.done"],
+    "bad file renamed, good file consumed",
+  );
+  assert.equal(await poller.poll(ctx(true)), 0, "and it does not come back next tick");
+  rmSync(dir, { recursive: true, force: true });
+}
+
+// a batch is checked for idleness per message: the first injection starts a turn
+{
+  const dir = mkdtempSync(join(tmpdir(), "pi-inbox-"));
+  const inbox = join(dir, "in", "sess");
+  mkdirSync(inbox, { recursive: true });
+  for (const n of [1, 2])
+    writeFileSync(join(inbox, `${n}.json`), JSON.stringify({ id: `m${n}`, from: "boss", body: `m${n}` }));
+  const calls: any[][] = [];
+  let idle = true;
+  const poller = createDirPoller({ sendUserMessage: (...a: any[]) => {
+    calls.push(a);
+    idle = false; // the first send starts a turn
+  } } as any, { dir: inbox, sessionId: "sess", stderr: quiet });
+  assert.equal(await poller.poll({ isIdle: () => idle } as any), 2);
+  assert.equal(calls[0].length, 1, "first message sent while idle");
+  assert.deepEqual(calls[1][1], { deliverAs: "steer" }, "second message must steer, not be rejected");
   rmSync(dir, { recursive: true, force: true });
 }
 
