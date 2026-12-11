@@ -6,7 +6,8 @@
   "description": "Deliver messages from other agents into a live Pi session",
   "keywords": ["pi-package"],
   "pi": {
-    "extensions": ["./index.ts"]
+    "extensions": ["./index.ts"],
+    "skills": ["./claude-plugin/skills"]
   },
   "bin": {
     "pi-inbox-send": "./bin/pi-inbox-send"

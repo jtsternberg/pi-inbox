@@ -1,0 +1,14 @@
+{
+  "name": "pi-inbox-marketplace",
+  "description": "Local marketplace for pi-inbox plugin",
+  "owner": {
+    "name": "Justin Sternberg"
+  },
+  "plugins": [
+    {
+      "name": "pi-inbox",
+      "source": "./claude-plugin",
+      "description": "Deliver a message into a live Pi session with the pi-inbox-send CLI: steer a running Pi agent or start a turn on an idle one."
+    }
+  ]
+}

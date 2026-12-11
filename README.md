@@ -28,6 +28,10 @@ ln -s /Users/JT/Code/pi-inbox/bin/pi-inbox-send ~/.local/bin/pi-inbox-send
 Messages are claimed every 2s (cmux) / 1s (directory). A Pi process that started before the
 install needs a restart to pick up the extension.
 
+Agent skills that teach Claude Code, Codex, and Pi how to use `pi-inbox-send` live in
+`claude-plugin/` (marketplaces: `.claude-plugin/`, `.agents/plugins/`). Pi gets the same skill
+through `package.json` → `pi.skills`, so no extra install step there.
+
 ## Sending
 
 cmux — the sender half is cmux's own, unchanged:

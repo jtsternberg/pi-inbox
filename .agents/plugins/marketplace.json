@@ -1,0 +1,16 @@
+{
+  "name": "pi-inbox-marketplace",
+  "interface": {
+    "displayName": "pi-inbox"
+  },
+  "plugins": [
+    {
+      "name": "pi-inbox",
+      "source": {
+        "source": "local",
+        "path": "./claude-plugin"
+      },
+      "category": "Coding"
+    }
+  ]
+}

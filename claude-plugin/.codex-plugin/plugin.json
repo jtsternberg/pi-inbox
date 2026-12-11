@@ -1,0 +1,26 @@
+{
+  "name": "pi-inbox",
+  "version": "0.1.0",
+  "description": "Deliver a message into a live Pi session with the pi-inbox-send CLI: steer a running Pi agent or start a turn on an idle one.",
+  "author": {
+    "name": "Justin Sternberg",
+    "url": "https://github.com/jtsternberg"
+  },
+  "repository": "https://github.com/jtsternberg/pi-inbox",
+  "license": "MIT",
+  "keywords": ["pi", "agent", "messaging", "inter-agent", "inbox"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Pi Inbox",
+    "shortDescription": "Message a live Pi session",
+    "longDescription": "Send text into a running Pi agent session with the pi-inbox-send CLI: steer a Pi mid-run, or start a turn when it is idle, and reply to inbox messages that arrive.",
+    "developerName": "Justin Sternberg",
+    "category": "Developer Tools",
+    "capabilities": ["Read", "Write"],
+    "websiteURL": "https://github.com/jtsternberg/pi-inbox",
+    "defaultPrompt": [
+      "Use $pi-inbox:using-pi-inbox to message the Pi session working in this repo.",
+      "Send a Pi session the failing test output and ask it to fix it."
+    ]
+  }
+}
