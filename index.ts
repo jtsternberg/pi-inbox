@@ -122,14 +122,17 @@ export interface DirMessage {
   id: string;
   from: string;
   body: string;
+  /** The sender's own session id, when it had one. Replying to it comes back to the sender. */
+  reply_to?: string | null;
   created_at?: number;
 }
 
 /** Text the agent sees for a message that came off the directory bus. */
-export function formatDirMessage(msg: DirMessage, sessionId: string): string {
+export function formatDirMessage(msg: DirMessage): string {
   return [
     `[inbox] from ${msg.from}`,
-    `Reply with: inbox-send --to ${sessionId} --from pi "<text>"`,
+    // Only advertise a reply address we actually have; a wrong one sends the reply to ourselves.
+    ...(msg.reply_to ? [`Reply with: inbox-send --to ${msg.reply_to} --from pi "<text>"`] : []),
     "---",
     msg.body,
     "---",
@@ -165,8 +168,13 @@ export function createDirPoller(
       if (name.startsWith(".") || name.endsWith(".done")) continue;
       const file = join(opts.dir, name);
       const msg = JSON.parse(await readFile(file, "utf8")) as DirMessage;
+      // Our own reply routed back to us: consume it, do not turn it into a turn.
+      if (msg.reply_to === opts.sessionId) {
+        await rename(file, `${file}.done`);
+        continue;
+      }
       // Inject first, rename after: if injection throws, the message survives for a retry.
-      inject(pi, idle, formatDirMessage(msg, opts.sessionId));
+      inject(pi, idle, formatDirMessage(msg));
       await rename(file, `${file}.done`);
       count++;
     }

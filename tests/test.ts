@@ -64,15 +64,20 @@ const quiet = () => {};
   assert.equal(lines.length, 1);
 }
 
+// formatDirMessage advertises a reply address only when the sender gave one
+{
+  assert.match(formatDirMessage({ id: "1", from: "boss", body: "hi", reply_to: "S9" }), /--to S9/);
+  assert.doesNotMatch(formatDirMessage({ id: "1", from: "boss", body: "hi" }), /--to /);
+}
+
 // directory bus: each file is injected exactly once, even across restarts
 {
   const dir = mkdtempSync(join(tmpdir(), "pi-inbox-"));
-  rmSync(join(dir, "registry"), { recursive: true, force: true });
   const inbox = join(dir, "in", "sess");
   mkdirSync(inbox, { recursive: true });
   writeFileSync(
     join(inbox, `1-${randomUUID()}.json`),
-    JSON.stringify({ id: "m1", from: "boss", body: "hello" }),
+    JSON.stringify({ id: "m1", from: "boss", body: "hello", reply_to: "S1" }),
   );
   const calls: any[][] = [];
   const pi = { sendUserMessage: (...args: any[]) => void calls.push(args) };
@@ -80,8 +85,16 @@ const quiet = () => {};
   assert.equal(await poller.poll(ctx(false)), 1);
   assert.equal(await poller.poll(ctx(false)), 0);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0][0], formatDirMessage({ id: "m1", from: "boss", body: "hello" }, "sess"));
+  assert.equal(calls[0][0], formatDirMessage({ id: "m1", from: "boss", body: "hello", reply_to: "S1" }));
   assert.deepEqual(calls[0][1], { deliverAs: "steer" }, "streaming sessions get steer");
+
+  // a message addressed back to us (our own reply) is consumed, not injected
+  writeFileSync(
+    join(inbox, `2-${randomUUID()}.json`),
+    JSON.stringify({ id: "m2", from: "me", body: "my own reply", reply_to: "sess" }),
+  );
+  assert.equal(await poller.poll(ctx(true)), 0);
+  assert.equal(calls.length, 1);
   rmSync(dir, { recursive: true, force: true });
 }
 

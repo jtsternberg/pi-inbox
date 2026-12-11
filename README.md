@@ -45,7 +45,8 @@ inbox-send --to 01a266ae         --from human "stop and summarize"
 ```
 
 `--to` matches a session id (or unique prefix), a name, a cwd, or a cwd basename — printed
-ambiguously if two sessions tie. Live sessions are listed when nothing matches.
+ambiguously if two sessions tie. Live sessions are listed when nothing matches. A send that
+resolves to your own session is refused.
 
 ## How delivery works
 
@@ -58,6 +59,10 @@ ambiguously if two sessions tie. Live sessions are listed when nothing matches.
   (`session_id`, `name`, `cwd`, `pid`, `cmux_surface_id`) at session start and removes it at
   shutdown. Senders drop a JSON body in `~/.agents-inbox/in/<session-id>/`; the poller injects
   then renames to `*.done`. Senders skip registry entries whose `pid` is dead.
+- **Reply addresses come from the sender**, not the receiver: `inbox-send` records its own
+  `PI_SESSION_ID` (or `--reply-to`) in `reply_to`, and that is the id the injected text tells the
+  agent to reply to. Without it there is no reply line at all — a hint naming the receiver sends
+  the reply back to itself.
 - **Self-echoes are dropped** (`sender_surface_id` equal to ours), so a message sent to your own
   surface does not loop.
 
@@ -77,7 +82,7 @@ Claim/inject failures go to stderr, once per distinct error, never into the sess
 - The directory bus assumes one session per session id; two Pi processes sharing one session id
   would both drain the same inbox. Upgrade path: a per-message `claimed_by` lock file.
 - `inbox-send` resolves against the registry only — a Pi that never started this extension is
-  unreachable by name.
+  unreachable by name, and a sender that is not a Pi itself leaves no reply address.
 - Not for delegating work to a Pi **worker**: use `pi --mode rpc` (`prompt`, `steer`,
   `follow_up`, `agent_settled`). A Pi inside a **herdr** pane needs neither — `herdr agent start
   <name> --kind pi --pane <id>` then `herdr agent prompt <target> <text>`.
