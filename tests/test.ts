@@ -119,7 +119,9 @@ const quiet = () => {};
     ["1-bad.json.bad", "2-good.json.done"],
     "bad file renamed, good file consumed",
   );
-  assert.equal(await poller.poll(ctx(true)), 0, "and it does not come back next tick");
+  assert.equal(await poller.poll(ctx(true)), 0, "and it is skipped, not re-parked");
+  assert.equal(bad.length, 1, "no second complaint for the same parked file");
+  assert.deepEqual(readdirSync(inbox).sort(), ["1-bad.json.bad", "2-good.json.done"], "name unchanged");
   rmSync(dir, { recursive: true, force: true });
 }
 
@@ -139,6 +141,46 @@ const quiet = () => {};
   assert.equal(await poller.poll({ isIdle: () => idle } as any), 2);
   assert.equal(calls[0].length, 1, "first message sent while idle");
   assert.deepEqual(calls[1][1], { deliverAs: "steer" }, "second message must steer, not be rejected");
+  rmSync(dir, { recursive: true, force: true });
+}
+
+// a batch steers even when isIdle() never observes the turn the first message started
+{
+  const dir = mkdtempSync(join(tmpdir(), "pi-inbox-"));
+  const inbox = join(dir, "in", "sess");
+  mkdirSync(inbox, { recursive: true });
+  for (const n of [1, 2])
+    writeFileSync(join(inbox, `${n}.json`), JSON.stringify({ id: `m${n}`, from: "boss", body: `m${n}` }));
+  const calls: any[][] = [];
+  const poller = createDirPoller({ sendUserMessage: (...a: any[]) => void calls.push(a) } as any, {
+    dir: inbox,
+    sessionId: "sess",
+    stderr: quiet,
+  });
+  // A Pi that rejects a streamed send without deliverAs, and whose isIdle() lags.
+  assert.equal(await poller.poll(ctx(true)), 2);
+  assert.deepEqual(calls[1][1], { deliverAs: "steer" }, "steer does not depend on isIdle() timing");
+  rmSync(dir, { recursive: true, force: true });
+}
+
+// an injection failure leaves the message queued: only unparseable bodies are parked
+{
+  const dir = mkdtempSync(join(tmpdir(), "pi-inbox-"));
+  const inbox = join(dir, "in", "sess");
+  mkdirSync(inbox, { recursive: true });
+  writeFileSync(join(inbox, "1.json"), JSON.stringify({ id: "m1", from: "boss", body: "retry me" }));
+  const lines: string[] = [];
+  const poller = createDirPoller(
+    {
+      sendUserMessage: () => {
+        throw new Error("pi rejected the message");
+      },
+    } as any,
+    { dir: inbox, sessionId: "sess", stderr: (l) => void lines.push(l) },
+  );
+  assert.equal(await poller.poll(ctx(true)), 0, "nothing was delivered");
+  assert.equal(lines.length, 1, "the failure is reported");
+  assert.deepEqual(readdirSync(inbox), ["1.json"], "still queued for the next tick");
   rmSync(dir, { recursive: true, force: true });
 }
 

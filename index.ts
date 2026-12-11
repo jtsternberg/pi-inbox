@@ -166,26 +166,31 @@ export function createDirPoller(
       return 0; // no inbox dir yet
     }
     let count = 0;
+    let started = false; // an earlier message in THIS batch may already have begun a turn
     for (const name of names.sort()) {
-      if (name.startsWith(".") || name.endsWith(".done")) continue;
+      if (name.startsWith(".") || name.endsWith(".done") || name.endsWith(".bad")) continue;
       const file = join(opts.dir, name);
+      let msg: DirMessage;
       try {
-        const msg = JSON.parse(await readFile(file, "utf8")) as DirMessage;
-        // Our own reply routed back to us: consume it, do not turn it into a turn.
-        if (msg.reply_to === opts.sessionId) {
-          await rename(file, `${file}.done`);
-          continue;
-        }
-        // Per message, not per batch: the first injection starts a turn, so the rest must steer.
-        inject(pi, ctx.isIdle(), formatDirMessage(msg));
-        await rename(file, `${file}.done`);
-        count++;
+        msg = JSON.parse(await readFile(file, "utf8")) as DirMessage;
       } catch (err) {
-        // Park the file instead of leaving it in the queue, which would wedge the bus
-        // every tick. The body is still on disk under .bad if it needs a look.
+        // Park a body we cannot parse, or it is re-read and re-failed every tick. Only
+        // parse errors: an injection failure must leave the message queued for a retry.
         await rename(file, `${file}.bad`).catch(() => {});
         stderr(`bad message ${name} (${err instanceof Error ? err.message : String(err)})`);
+        continue;
       }
+      // Our own reply routed back to us: consume it, do not turn it into a turn.
+      if (msg.reply_to === opts.sessionId) {
+        await rename(file, `${file}.done`);
+        continue;
+      }
+      // The first message may start a turn, and isIdle() is not guaranteed to have flipped
+      // before the next one is sent, so anything after the first in a batch must steer.
+      inject(pi, !started && ctx.isIdle(), formatDirMessage(msg));
+      started = true;
+      await rename(file, `${file}.done`);
+      count++;
     }
     return count;
   }
