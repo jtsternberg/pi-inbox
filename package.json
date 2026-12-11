@@ -1,0 +1,20 @@
+{
+  "name": "pi-inbox",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Deliver messages from other agents into a live Pi session",
+  "keywords": ["pi-package"],
+  "pi": {
+    "extensions": ["./index.ts"]
+  },
+  "bin": {
+    "inbox-send": "./bin/inbox-send"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "scripts": {
+    "test": "node tests/test.ts"
+  }
+}
