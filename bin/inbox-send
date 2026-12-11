@@ -2,7 +2,7 @@
 // Send a message into a live Pi session over the directory bus.
 //   inbox-send --to <session-id|cwd|name> [--from <name>] "text"
 //   echo "text" | inbox-send --to <target>
-import { readdirSync, readFileSync, mkdirSync, writeFileSync, renameSync, existsSync } from "node:fs";
+import { readdirSync, readFileSync, mkdirSync, writeFileSync, renameSync, existsSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -62,7 +62,16 @@ const entries = existsSync(regDir)
           return null;
         }
       })
-      .filter((e) => e && alive(e.pid))
+      .filter((e) => {
+        // A killed Pi never removes its entry; prune it instead of listing a ghost.
+        if (e && !alive(e.pid)) {
+          try {
+            rmSync(join(regDir, `${e.session_id}.json`), { force: true });
+          } catch {}
+          return false;
+        }
+        return Boolean(e);
+      })
   : [];
 
 const ranked = entries
